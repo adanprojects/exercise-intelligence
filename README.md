@@ -40,7 +40,7 @@ The sample metadata is illustrative. Check `match.kind` for resolved, ambiguous,
 - Rankings are deterministic heuristics, not proof that an exercise is safe, equivalent, effective or appropriate for an individual. This software does not provide medical advice.
 - The substitution engine filters excluded exercise IDs, available equipment and excluded movement patterns. Other fields on the shared `TrainingConstraintSet`, such as scheduling and locked sessions, relate to training-plan validation and are not substitution filters. `availableMinutes` in `ExerciseSubstitutionContext` affects ranking; a nonpositive value rejects candidates.
 - Assess pain, injury, individual needs and exercise suitability separately; never transfer prescribed loads without recalibration.
-- The package has been tested locally on macOS. Other platforms and production deployments have not yet been validated.
+- The test suite has passed on macOS and in the Linux CI job. Production deployments and clinical suitability have not been validated.
 
 ## Contributing
 
