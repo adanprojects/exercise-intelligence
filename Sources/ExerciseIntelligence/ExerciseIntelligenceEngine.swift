@@ -51,10 +51,13 @@ public struct ExerciseIntelligenceProfile: Codable, Equatable, Sendable {
     }
 
     private static func mergeContributions(_ values: [MuscleContribution]) -> [MuscleContribution] {
-        let merged = values.reduce(into: [String: Double]()) { result, contribution in
+        var merged: [String: Double] = [:]
+        for contribution in values {
             let muscleID = NormalizedExerciseValue.muscle(contribution.muscleID)
-            guard !muscleID.isEmpty, contribution.weight.isFinite, contribution.weight > 0 else { return }
-            result[muscleID, default: 0] += contribution.weight
+            guard !muscleID.isEmpty, contribution.weight.isFinite, contribution.weight > 0 else { continue }
+            let weight = merged[muscleID, default: 0] + contribution.weight
+            guard weight.isFinite else { return [] }
+            merged[muscleID] = weight
         }
         return merged.keys.sorted().map { MuscleContribution(muscleID: $0, weight: merged[$0] ?? 0) }
     }
@@ -299,10 +302,11 @@ public struct ExerciseIntelligenceEngine: ExerciseEquivalencePolicy, Sendable {
 
         let repFit: Double
         if let requested = context.requestedRepRange, let candidateRange = candidate.repRange {
-            guard requested.minimum >= 0, requested.minimum <= requested.maximum else { return 0 }
-            let overlap = max(0, min(requested.maximum, candidateRange.maximum) - max(requested.minimum, candidateRange.minimum) + 1)
-            let union = max(requested.maximum, candidateRange.maximum) - min(requested.minimum, candidateRange.minimum) + 1
-            repFit = union > 0 ? Double(overlap) / Double(union) : 0
+            guard requested.minimum >= 0, requested.minimum <= requested.maximum,
+                  candidateRange.minimum >= 0, candidateRange.minimum <= candidateRange.maximum else { return 0 }
+            let overlap = max(0, Double(min(requested.maximum, candidateRange.maximum)) - Double(max(requested.minimum, candidateRange.minimum)) + 1)
+            let union = Double(max(requested.maximum, candidateRange.maximum)) - Double(min(requested.minimum, candidateRange.minimum)) + 1
+            repFit = union > 0 ? overlap / union : 0
         } else {
             repFit = 0.5
         }
@@ -374,11 +378,12 @@ public struct ExerciseIntelligenceEngine: ExerciseEquivalencePolicy, Sendable {
             .mapValues { $0.reduce(0) { $0 + max(0, $1.weight) } }
         let right = Dictionary(grouping: rhs, by: { NormalizedExerciseValue.muscle($0.muscleID) })
             .mapValues { $0.reduce(0) { $0 + max(0, $1.weight) } }
-        let keys = Set(left.keys).union(right.keys).filter { !$0.isEmpty }
-        guard !keys.isEmpty else { return 0 }
-        let denominator = keys.reduce(0) { $0 + max(left[$1] ?? 0, right[$1] ?? 0) }
+        let keys = Set(left.keys).union(right.keys).filter { !$0.isEmpty }.sorted()
+        guard let scale = keys.map({ max(left[$0] ?? 0, right[$0] ?? 0) }).max(),
+              scale.isFinite, scale > 0 else { return 0 }
+        let denominator = keys.reduce(0) { $0 + max(left[$1] ?? 0, right[$1] ?? 0) / scale }
         guard denominator > 0 else { return 0 }
-        let numerator = keys.reduce(0) { $0 + min(left[$1] ?? 0, right[$1] ?? 0) }
+        let numerator = keys.reduce(0) { $0 + min(left[$1] ?? 0, right[$1] ?? 0) / scale }
         return roundedScore(numerator / denominator)
     }
 
